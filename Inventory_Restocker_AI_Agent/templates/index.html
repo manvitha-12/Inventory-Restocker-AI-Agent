@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inventory Restocker AI Agent</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+  <div><p class="eyebrow">SMART INVENTORY MANAGEMENT</p><h1>Inventory Restocker <span>AI Agent</span></h1>
+  <p class="sub">Monitor stock, forecast demand and generate reorder recommendations.</p></div>
+  <form action="{{ url_for('run_agent') }}" method="post">
+    <button class="primary" type="submit">▶ Run AI Agent</button>
+  </form>
+</header>
+<main>
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}<div class="notice {{ category }}">{{ message }}</div>{% endfor %}
+  {% endwith %}
+  <section class="stats">
+    <article><small>PRODUCTS</small><strong>{{ stats.products }}</strong></article>
+    <article><small>LOW-STOCK ITEMS</small><strong>{{ stats.low_stock }}</strong></article>
+    <article><small>TOTAL UNITS</small><strong>{{ stats.total_units }}</strong></article>
+    <article><small>REORDER ALERTS</small><strong>{{ stats.recommended_orders }}</strong></article>
+  </section>
+
+  <section class="panel">
+    <div class="section-title"><div><h2>Inventory overview</h2><p>Run the agent to refresh recommendations.</p></div></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Product</th><th>Stock</th><th>Daily sales</th><th>Lead time</th><th>Supplier</th></tr></thead>
+      <tbody>{% for p in inventory %}
+        <tr><td><b>{{ p.name }}</b></td><td>{{ p.current_stock }} units</td><td>{{ p.daily_sales }}</td><td>{{ p.lead_time }} days</td><td>{{ p.supplier }}</td></tr>
+      {% else %}<tr><td colspan="5">No products yet.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+
+  <section class="panel">
+    <div class="section-title"><div><h2>Agent decisions</h2><p>Latest decision for each product.</p></div></div>
+    <div class="decision-grid">
+    {% for d in decisions %}
+      <article class="decision">
+        <div class="decision-head"><b>{{ d.product_name }}</b><span class="{{ 'pill reorder' if d.status == 'REORDER' else 'pill healthy' }}">{{ d.status }}</span></div>
+        <p>{{ d.reason }}</p>
+        <div class="metrics"><span>Reorder point <b>{{ d.reorder_point }}</b></span><span>Suggested order <b>{{ d.reorder_quantity }}</b></span></div>
+        {% if d.status == 'REORDER' and d.reorder_quantity > 0 %}
+        <form class="restock-form" action="{{ url_for('restock', product_id=d.product_id) }}" method="post">
+          <input type="number" name="quantity" min="1" value="{{ d.reorder_quantity }}" required>
+          <button type="submit">Receive stock</button>
+        </form>{% endif %}
+      </article>
+    {% else %}<p class="empty">No decisions yet. Select “Run AI Agent” to analyse your inventory.</p>{% endfor %}
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="section-title"><div><h2>Add a product</h2><p>Enter product and supplier details.</p></div></div>
+    <form class="add-form" action="{{ url_for('add') }}" method="post">
+      <label>Product name<input name="name" required placeholder="e.g. Printer Ink"></label>
+      <label>Current stock<input name="current_stock" type="number" min="0" required></label>
+      <label>Daily sales<input name="daily_sales" type="number" min="0" required></label>
+      <label>Supplier lead time (days)<input name="lead_time" type="number" min="1" required></label>
+      <label>Safety buffer (days)<input name="safety_days" type="number" min="0" value="2" required></label>
+      <label>Target stock cover (days)<input name="target_days" type="number" min="1" value="14" required></label>
+      <label class="wide">Supplier name<input name="supplier" required placeholder="Supplier / vendor"></label>
+      <button class="primary" type="submit">+ Add product</button>
+    </form>
+  </section>
+  <p class="footnote">Demo project: reorder recommendations are simulated. “Receive stock” updates the local database; it does not contact a real supplier or place a real purchase order.</p>
+</main>
+</body></html>
